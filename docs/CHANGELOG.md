@@ -13,3 +13,11 @@
 - Initialized Rust processing engine (`src/engine/thesis_renamer_engine`) and verified `cargo run`.
 - Initialized C# WPF desktop app (`src/desktop/ThesisBookRenamer.Desktop`) and verified `dotnet build`.
 - Created Python AI worker virtual environment (`src/ai_worker/.venv`), upgraded `pip`, added `main.py`, and verified execution.
+
+## Milestone 2 – Core Processing
+- Built Rust engine for safe ZIP extraction, SHA-256 duplicate detection, and manifest generation.
+- Built Python AI worker with Gemini 3.5 Flash-Lite structured JSON extraction (front covers and spines).
+- Added strict filename generator/validator (naming.py) with 1 COPY / N COPIES pluralization and unit tests.
+- Added automatic retry with exponential backoff for transient 429/503 API errors.
+- Built C# WPF Desktop UI with live progress bar, speed, dynamic ETA, and detailed error logging.
+- Verified on full 323-image batch (242 renamed, 5 needs review, 76 transient 429/503 now handled by retry).
