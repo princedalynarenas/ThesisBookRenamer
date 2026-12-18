@@ -31,3 +31,7 @@ secrets.json
 # Output & sample book images
 Thesis_Book_Renamer_Output/
 tests/sample_data/
+src/ai_worker/.env
+src/ai_worker/.venv/
+dist/
+*.db
