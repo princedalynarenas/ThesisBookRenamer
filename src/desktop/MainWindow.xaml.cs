@@ -15,8 +15,11 @@ namespace ThesisBookRenamer.Desktop
         private readonly string _rustExe = File.Exists(Path.Combine(RepoRoot, @"src\engine\target\release\thesis_renamer_engine.exe"))
             ? Path.Combine(RepoRoot, @"src\engine\target\release\thesis_renamer_engine.exe")
             : Path.Combine(RepoRoot, @"src\engine\target\debug\thesis_renamer_engine.exe");
-        private readonly string _pythonExe = Path.Combine(RepoRoot, @"src\ai_worker\.venv\Scripts\python.exe");
+        private readonly string _workerExe = File.Exists(Path.Combine(AppContext.BaseDirectory, "thesis_ai_worker.exe"))
+            ? Path.Combine(AppContext.BaseDirectory, "thesis_ai_worker.exe")
+            : Path.Combine(RepoRoot, @"src\ai_worker\.venv\Scripts\python.exe");
         private readonly string _pythonMain = Path.Combine(RepoRoot, @"src\ai_worker\main.py");
+        private readonly bool _useBundledWorker = File.Exists(Path.Combine(AppContext.BaseDirectory, "thesis_ai_worker.exe"));
 
         private static string ResolveRepoRoot()
         {
@@ -39,7 +42,7 @@ namespace ThesisBookRenamer.Desktop
             InitializeComponent();
             AppendLog("Thesis Book Renamer ready.");
             AppendLog($"Rust Engine: {(File.Exists(_rustExe) ? "Found" : "Missing")}");
-            AppendLog($"Python AI Worker: {(File.Exists(_pythonExe) && File.Exists(_pythonMain) ? "Found" : "Missing")}");
+            AppendLog($"Python AI Worker: {(File.Exists(_workerExe) && File.Exists(_pythonMain) ? "Found" : "Missing")}");
         }
 
         private void BtnBrowseZip_Click(object sender, RoutedEventArgs e)
@@ -128,7 +131,7 @@ namespace ThesisBookRenamer.Desktop
                 AppendLog($"Python options: --min-confidence {minConf} --delay {delaySec}{retryFlag}");
 
                 var pyExit = await RunProcessAsync(
-                    _pythonExe,
+                    _workerExe,
                     pyArgs,
                     line => HandleWorkerLine(line, sw),
                     _cts.Token);
@@ -299,3 +302,5 @@ namespace ThesisBookRenamer.Desktop
         }
     }
 }
+
+
