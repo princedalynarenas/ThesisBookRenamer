@@ -53,3 +53,9 @@
 - Enforced strict no-paid-mode guard (AllProvidersLimitedError).
 - Updated main.py to save progress immediately, emit a 'paused' warning event, and exit cleanly (code 3) when all configured free providers hit their limit.
 - Documented optional fallback keys in .env.example.
+
+## Milestone 7 – Release (Completed)
+- Added WPF warning dialog and paused state for exit code 3 (all free-tier API providers reached limit).
+- Replaced hardcoded D:\ThesisBookRenamer paths with relative path resolution in MainWindow.xaml.cs.
+- App now automatically prefers the optimized Rust release binary when available.
+- Built optimized Rust engine (release) and WPF Desktop App (Release) as v1.0.0.

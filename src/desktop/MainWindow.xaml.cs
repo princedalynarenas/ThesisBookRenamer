@@ -11,10 +11,24 @@ namespace ThesisBookRenamer.Desktop
 {
     public partial class MainWindow : Window
     {
-        private const string RepoRoot = @"D:\ThesisBookRenamer";
-        private readonly string _rustExe = Path.Combine(RepoRoot, @"src\engine\target\debug\thesis_renamer_engine.exe");
+        private static readonly string RepoRoot = ResolveRepoRoot();
+        private readonly string _rustExe = File.Exists(Path.Combine(RepoRoot, @"src\engine\target\release\thesis_renamer_engine.exe"))
+            ? Path.Combine(RepoRoot, @"src\engine\target\release\thesis_renamer_engine.exe")
+            : Path.Combine(RepoRoot, @"src\engine\target\debug\thesis_renamer_engine.exe");
         private readonly string _pythonExe = Path.Combine(RepoRoot, @"src\ai_worker\.venv\Scripts\python.exe");
         private readonly string _pythonMain = Path.Combine(RepoRoot, @"src\ai_worker\main.py");
+
+        private static string ResolveRepoRoot()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null)
+            {
+                if (Directory.Exists(Path.Combine(dir.FullName, "src", "ai_worker")))
+                    return dir.FullName;
+                dir = dir.Parent;
+            }
+            return AppContext.BaseDirectory;
+        }
 
         private CancellationTokenSource? _cts;
         private Process? _activeProcess;
@@ -275,6 +289,7 @@ namespace ThesisBookRenamer.Desktop
         }
     }
 }
+
 
 
 

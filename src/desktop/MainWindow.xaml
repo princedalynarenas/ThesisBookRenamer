@@ -97,7 +97,8 @@
         </Border>
 
         <!-- Footer -->
-        <TextBlock Grid.Row="5" Text="Milestone 5 Build  •  Outputs are saved inside Thesis_Book_Renamer_Output\"
+        <TextBlock Grid.Row="5" Text="v1.0 Release  •  Outputs are saved inside Thesis_Book_Renamer_Output\"
                    FontSize="11" Foreground="#94A3B8" Margin="0,8,0,0"/>
     </Grid>
 </Window>
+
