@@ -28,6 +28,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="120"/>
@@ -42,6 +43,15 @@
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Output Folder:" VerticalAlignment="Center" Foreground="#334155" FontWeight="Medium"/>
                 <TextBox x:Name="TxtOutputDir" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0" Padding="6" IsReadOnly="True" VerticalContentAlignment="Center"/>
                 <Button x:Name="BtnBrowseOutput" Grid.Row="1" Grid.Column="2" Content="Browse Folder..." Padding="14,6" Click="BtnBrowseOutput_Click"/>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Options:" VerticalAlignment="Center" Foreground="#334155" FontWeight="Medium" Margin="0,12,0,0"/>
+                <WrapPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,12,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Min Confidence:" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,6,0"/>
+                    <TextBox x:Name="TxtMinConfidence" Text="0.85" Width="52" Padding="4,2" Margin="0,0,18,0" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="API Delay (s):" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,6,0"/>
+                    <TextBox x:Name="TxtApiDelay" Text="4.2" Width="52" Padding="4,2" Margin="0,0,20,0" VerticalContentAlignment="Center"/>
+                    <CheckBox x:Name="ChkRetryErrors" Content="Retry Failed Only (--retry-errors)" VerticalAlignment="Center" Foreground="#334155" FontWeight="Medium"/>
+                </WrapPanel>
             </Grid>
         </Border>
 
@@ -87,7 +97,7 @@
         </Border>
 
         <!-- Footer -->
-        <TextBlock Grid.Row="5" Text="Milestone 2 Build  •  Outputs are saved inside Thesis_Book_Renamer_Output\"
+        <TextBlock Grid.Row="5" Text="Milestone 5 Build  •  Outputs are saved inside Thesis_Book_Renamer_Output\"
                    FontSize="11" Foreground="#94A3B8" Margin="0,8,0,0"/>
     </Grid>
 </Window>

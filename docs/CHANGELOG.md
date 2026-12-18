@@ -36,3 +36,9 @@
 - Added persistent SQLite SHA-256 cache (src/ai_worker/cache.py).
 - Wired AnalysisCache into main.py to skip redundant API calls across batches and ZIP files.
 - Updated .gitignore to exclude local *.db cache files.
+
+## Milestone 5 – Desktop Interface Upgrades (Completed)
+- Added Options bar in MainWindow.xaml: Min Confidence (0.85), API Delay (4.2s), and Retry Failed Only (--retry-errors).
+- Wired options controls into Python AI worker arguments in MainWindow.xaml.cs.
+- Preserved existing live progress bar, speed, dynamic ETA, Cancel, and Open Output Folder controls.
+- Updated footer to Milestone 5 Build.

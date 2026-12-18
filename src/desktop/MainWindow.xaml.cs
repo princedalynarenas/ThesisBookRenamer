@@ -107,9 +107,15 @@ namespace ThesisBookRenamer.Desktop
                 AppendLog("--- Starting Python AI worker ---");
 
                 var sw = Stopwatch.StartNew();
+                var minConf = double.TryParse(TxtMinConfidence.Text.Trim(), out var c) ? c.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "0.85";
+                var delaySec = double.TryParse(TxtApiDelay.Text.Trim(), out var d) ? d.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "4.2";
+                var retryFlag = ChkRetryErrors.IsChecked == true ? " --retry-errors" : "";
+                var pyArgs = $"\"{_pythonMain}\" \"{manifestPath}\" --min-confidence {minConf} --delay {delaySec}{retryFlag}";
+                AppendLog($"Python options: --min-confidence {minConf} --delay {delaySec}{retryFlag}");
+
                 var pyExit = await RunProcessAsync(
                     _pythonExe,
-                    $"\"{_pythonMain}\" \"{manifestPath}\"",
+                    pyArgs,
                     line => HandleWorkerLine(line, sw),
                     _cts.Token);
 
@@ -269,5 +275,6 @@ namespace ThesisBookRenamer.Desktop
         }
     }
 }
+
 
 
