@@ -47,3 +47,9 @@
 - Added unit tests for SQLite AnalysisCache (src/ai_worker/test_cache.py).
 - Fixed Windows SQLite handle leak in cache.py using contextlib.closing().
 - Verified 6/6 Python unit tests passing, Rust engine compiles/tests clean, and WPF Release build succeeds.
+
+## Multi-Provider Free-Tier Fallback (Pre-Milestone 7)
+- Added free-tier fallback chain in gemini_analyzer.py: Gemini -> OpenRouter (:free) -> Groq (free).
+- Enforced strict no-paid-mode guard (AllProvidersLimitedError).
+- Updated main.py to save progress immediately, emit a 'paused' warning event, and exit cleanly (code 3) when all configured free providers hit their limit.
+- Documented optional fallback keys in .env.example.

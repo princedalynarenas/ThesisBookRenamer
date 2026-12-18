@@ -1,9 +1,12 @@
-﻿import io
+﻿import base64
+import io
 import json
 import os
 import re
 import time
-from typing import Any, Dict
+import urllib.error
+import urllib.request
+from typing import Any, Dict, List
 
 from dotenv import load_dotenv
 from google import genai
@@ -50,6 +53,10 @@ Respond strictly with valid JSON matching this schema:
 RETRY_DELAY_RE = re.compile(r"retryDelay['\"]?\s*[:=]\s*['\"]?(\d+)", re.IGNORECASE)
 
 
+class AllProvidersLimitedError(RuntimeError):
+    """Raised when every configured free-tier API provider has reached its rate/quota limit."""
+
+
 def _prepare_image_bytes(image_path: str, max_side: int = 1600) -> bytes:
     """Fix EXIF orientation and resize very large images while keeping text readable."""
     with Image.open(image_path) as img:
@@ -64,28 +71,27 @@ def _prepare_image_bytes(image_path: str, max_side: int = 1600) -> bytes:
 
 
 def _get_retry_wait(err_text: str, attempt: int) -> float:
-    """Use server-suggested retryDelay if available, otherwise exponential backoff."""
     match = RETRY_DELAY_RE.search(err_text)
     if match:
         return float(match.group(1)) + 2.0
     return min(60.0, 5.0 * (2 ** (attempt - 1)))
 
 
-def analyze_book_image(
-    image_path: str,
-    model_name: str = "gemini-3.5-flash-lite",
-    max_retries: int = 4,
-) -> Dict[str, Any]:
-    """Analyze a single thesis book image using the Gemini API with retry/backoff."""
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key or api_key == "your_gemini_api_key_here":
-        raise RuntimeError(
-            "GEMINI_API_KEY is missing. Create src/ai_worker/.env from .env.example and add your key."
-        )
+def _is_limit_error(err_text: str) -> bool:
+    upper = err_text.upper()
+    return any(tok in upper for tok in ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE", "RATE_LIMIT", "QUOTA"))
 
-    image_bytes = _prepare_image_bytes(image_path)
+
+def _extract_json_object(raw_text: str) -> Dict[str, Any]:
+    text = raw_text.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    return json.loads(text)
+
+
+def _call_gemini(image_bytes: bytes, model_name: str, api_key: str, max_retries: int) -> Dict[str, Any]:
     client = genai.Client(api_key=api_key)
-
     last_exc = None
     for attempt in range(1, max_retries + 1):
         try:
@@ -100,20 +106,155 @@ def analyze_book_image(
                     temperature=0.0,
                 ),
             )
-            data = json.loads(response.text)
+            data = _extract_json_object(response.text)
             data["provider"] = model_name
             return data
         except Exception as exc:
             last_exc = exc
             err_text = str(exc)
-            is_retryable = any(code in err_text for code in ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE"))
-            if is_retryable and attempt < max_retries:
-                wait_s = _get_retry_wait(err_text, attempt)
-                time.sleep(wait_s)
+            if _is_limit_error(err_text) and attempt < max_retries:
+                time.sleep(_get_retry_wait(err_text, attempt))
                 continue
             raise
-
     raise last_exc
+
+
+def _call_openai_compat(
+    image_bytes: bytes,
+    url: str,
+    api_key: str,
+    model_name: str,
+    provider_label: str,
+    extra_headers: Dict[str, str] | None = None,
+) -> Dict[str, Any]:
+    b64 = base64.b64encode(image_bytes).decode("ascii")
+    payload = {
+        "model": model_name,
+        "temperature": 0.0,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": SYSTEM_PROMPT},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/jpeg;base64,{b64}"},
+                    },
+                ],
+            }
+        ],
+    }
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        content = body["choices"][0]["message"]["content"]
+        data = _extract_json_object(content)
+        data["provider"] = provider_label
+        return data
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"HTTP {exc.code} from {provider_label}: {detail}") from exc
+
+
+def analyze_book_image(
+    image_path: str,
+    model_name: str = "gemini-3.5-flash-lite",
+    max_retries: int = 3,
+) -> Dict[str, Any]:
+    """Analyze a book image using free-tier providers only.
+
+    Order: Gemini -> OpenRouter (:free) -> Groq (free).
+    Never switches to paid mode; raises AllProvidersLimitedError if all configured
+    free providers hit their rate/quota limit.
+    """
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    openrouter_model = os.getenv("OPENROUTER_FREE_MODEL", "openrouter/free").strip()
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    groq_model = os.getenv("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct").strip()
+
+    image_bytes = _prepare_image_bytes(image_path)
+    errors: List[str] = []
+    limit_hits = 0
+    configured = 0
+
+    # 1. Primary: Gemini (Free Tier)
+    if gemini_key and gemini_key not in ("your_gemini_api_key_here", "YOUR_ACTUAL_KEY"):
+        configured += 1
+        try:
+            return _call_gemini(image_bytes, model_name, gemini_key, max_retries=max_retries)
+        except Exception as exc:
+            err_text = str(exc)
+            errors.append(f"Gemini: {err_text}")
+            if _is_limit_error(err_text):
+                limit_hits += 1
+            else:
+                raise
+
+    # 2. Fallback 1: OpenRouter (:free models ONLY)
+    if openrouter_key and not openrouter_key.startswith("your_"):
+        if not (openrouter_model.endswith(":free") or openrouter_model == "openrouter/free"):
+            openrouter_model = "openrouter/free"
+        configured += 1
+        try:
+            return _call_openai_compat(
+                image_bytes,
+                url="[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)",
+                api_key=openrouter_key,
+                model_name=openrouter_model,
+                provider_label=f"openrouter:{openrouter_model}",
+                extra_headers={"X-Title": "Thesis Book Renamer"},
+            )
+        except Exception as exc:
+            err_text = str(exc)
+            errors.append(f"OpenRouter: {err_text}")
+            if _is_limit_error(err_text):
+                limit_hits += 1
+
+    # 3. Fallback 2: Groq (Free Tier)
+    if groq_key and not groq_key.startswith("your_"):
+        configured += 1
+        try:
+            return _call_openai_compat(
+                image_bytes,
+                url="[https://api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)",
+                api_key=groq_key,
+                model_name=groq_model,
+                provider_label=f"groq:{groq_model}",
+            )
+        except Exception as exc:
+            err_text = str(exc)
+            errors.append(f"Groq: {err_text}")
+            if _is_limit_error(err_text):
+                limit_hits += 1
+
+    if configured == 0:
+        raise RuntimeError(
+            "No free-tier API key configured. Add GEMINI_API_KEY (and optional OPENROUTER_API_KEY / GROQ_API_KEY) to src/ai_worker/.env."
+        )
+
+    if limit_hits >= configured:
+        raise AllProvidersLimitedError(
+            "ALL API PROVIDERS REACHED THEIR LIMIT. Batch paused safely (no paid mode used). "
+            "Wait until quota resets, then re-run with 'Retry Failed Only' checked. Details: "
+            + " | ".join(errors)
+        )
+
+    raise RuntimeError("All configured API providers failed: " + " | ".join(errors))
 
 
 if __name__ == "__main__":
@@ -125,4 +266,3 @@ if __name__ == "__main__":
 
     result = analyze_book_image(sys.argv[1])
     print(json.dumps(result, indent=2))
-

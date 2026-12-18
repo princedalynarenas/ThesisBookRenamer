@@ -9,7 +9,7 @@ from typing import Any, Dict, List
 
 from dotenv import load_dotenv
 from cache import AnalysisCache
-from gemini_analyzer import analyze_book_image
+from gemini_analyzer import AllProvidersLimitedError, analyze_book_image
 from naming import build_front_cover_filename, build_spine_filename
 
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
@@ -236,6 +236,34 @@ def process_manifest(
                 if os.path.exists(old_err):
                     os.remove(old_err)
 
+        except AllProvidersLimitedError as exc:
+            err_name = _resolve_collision(errors_dir, original_name)
+            if os.path.exists(src_path) and not os.path.exists(os.path.join(errors_dir, original_name)):
+                shutil.copy2(src_path, os.path.join(errors_dir, err_name))
+            row["status"] = "ERROR"
+            row["notes"] = str(exc)
+            counts["errors"] += 1
+            rows.append(row)
+            elapsed = round(time.time() - start_time, 2)
+            summary = {
+                **counts,
+                "elapsed_seconds": elapsed,
+                "min_confidence": min_confidence,
+                "model": model,
+                "paused": True,
+            }
+            report_csv_path = _save_reports(report_dir, summary, rows)
+            print(
+                json.dumps({
+                    "event": "paused",
+                    "warning": str(exc),
+                    "summary": summary,
+                    "report_csv": report_csv_path,
+                }),
+                flush=True,
+            )
+            sys.exit(3)
+
         except Exception as exc:
             err_name = _resolve_collision(errors_dir, original_name)
             if os.path.exists(src_path) and not os.path.exists(os.path.join(errors_dir, original_name)):
@@ -295,4 +323,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
