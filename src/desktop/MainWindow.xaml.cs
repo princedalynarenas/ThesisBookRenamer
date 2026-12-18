@@ -287,9 +287,15 @@ namespace ThesisBookRenamer.Desktop
             TxtLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
             TxtLog.ScrollToEnd();
         }
+    
+        private void BtnApiKeys_Click(object sender, RoutedEventArgs e)
+        {
+            var envPath = Path.Combine(RepoRoot, @"src\ai_worker\.env");
+            var win = new ApiKeysWindow(envPath) { Owner = this };
+            if (win.ShowDialog() == true)
+            {
+                AppendLog("Saved API keys to src\\ai_worker\\.env (Gemini primary + free-tier backups).");
+            }
+        }
     }
 }
-
-
-
-

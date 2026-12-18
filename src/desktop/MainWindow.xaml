@@ -64,6 +64,8 @@
                     IsEnabled="False" Click="BtnCancel_Click"/>
             <Button x:Name="BtnOpenOutput" Content="Open Output Folder" Width="140" Height="36" Margin="10,0,0,0"
                     IsEnabled="False" Click="BtnOpenOutput_Click"/>
+            <Button x:Name="BtnApiKeys" Content="API Keys" Width="100" Height="36" Margin="10,0,0,0"
+                    Click="BtnApiKeys_Click"/>
         </StackPanel>
 
         <!-- Progress & Dynamic ETA Card -->
@@ -101,4 +103,5 @@
                    FontSize="11" Foreground="#94A3B8" Margin="0,8,0,0"/>
     </Grid>
 </Window>
+
 

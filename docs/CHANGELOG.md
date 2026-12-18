@@ -59,3 +59,8 @@
 - Replaced hardcoded D:\ThesisBookRenamer paths with relative path resolution in MainWindow.xaml.cs.
 - App now automatically prefers the optimized Rust release binary when available.
 - Built optimized Rust engine (release) and WPF Desktop App (Release) as v1.0.0.
+
+## v1.1.0 – In-App API Keys Dialog
+- Added ApiKeysWindow (WPF) so all users can configure and permanently save their Gemini (primary), OpenRouter (:free), and Groq (free) API keys without editing .env files manually.
+- Added API Keys button next to Open Output Folder in MainWindow.xaml.
+- Verified clean Release build (0 errors).
