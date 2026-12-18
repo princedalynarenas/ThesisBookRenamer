@@ -262,6 +262,25 @@ namespace ThesisBookRenamer.Desktop
                 CreateNoWindow = true
             };
 
+            // Load .env into child process environment so bundled thesis_ai_worker.exe always sees API keys
+            var envPath = _useBundledWorker
+                ? Path.Combine(BaseDir, ".env")
+                : Path.Combine(RepoRoot, @"src\ai_worker\.env");
+
+            if (File.Exists(envPath))
+            {
+                foreach (var rawLine in File.ReadAllLines(envPath))
+                {
+                    var line = rawLine.Trim();
+                    if (string.IsNullOrEmpty(line) || line.StartsWith('#')) continue;
+                    var idx = line.IndexOf('=');
+                    if (idx <= 0) continue;
+                    var key = line.Substring(0, idx).Trim();
+                    var value = line.Substring(idx + 1).Trim().Trim('"');
+                    psi.Environment[key] = value;
+                }
+            }
+
             var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
             _activeProcess = process;
 
