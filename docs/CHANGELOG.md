@@ -42,3 +42,8 @@
 - Wired options controls into Python AI worker arguments in MainWindow.xaml.cs.
 - Preserved existing live progress bar, speed, dynamic ETA, Cancel, and Open Output Folder controls.
 - Updated footer to Milestone 5 Build.
+
+## Milestone 6 – Reliability & Testing (Completed)
+- Added unit tests for SQLite AnalysisCache (src/ai_worker/test_cache.py).
+- Fixed Windows SQLite handle leak in cache.py using contextlib.closing().
+- Verified 6/6 Python unit tests passing, Rust engine compiles/tests clean, and WPF Release build succeeds.

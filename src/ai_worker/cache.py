@@ -1,4 +1,5 @@
-﻿import json
+﻿from contextlib import closing
+import json
 import os
 import sqlite3
 from typing import Any, Dict, Optional
@@ -17,7 +18,7 @@ class AnalysisCache:
         return sqlite3.connect(self.db_path)
 
     def _init_db(self) -> None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS image_cache (
@@ -31,7 +32,7 @@ class AnalysisCache:
             conn.commit()
 
     def get(self, sha256: str, model: str) -> Optional[Dict[str, Any]]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute(
                 "SELECT result_json FROM image_cache WHERE sha256 = ? AND model = ?",
                 (sha256, model),
@@ -41,7 +42,7 @@ class AnalysisCache:
         return json.loads(row[0])
 
     def set(self, sha256: str, model: str, result: Dict[str, Any]) -> None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             conn.execute(
                 """
                 INSERT INTO image_cache (sha256, model, result_json)
