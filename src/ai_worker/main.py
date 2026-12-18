@@ -8,6 +8,7 @@ import time
 from typing import Any, Dict, List
 
 from dotenv import load_dotenv
+from cache import AnalysisCache
 from gemini_analyzer import analyze_book_image
 from naming import build_front_cover_filename, build_spine_filename
 
@@ -125,6 +126,7 @@ def process_manifest(
             existing_by_index[int(item["index"])] = item
 
     hash_cache: Dict[str, Dict[str, Any]] = {}
+    sqlite_cache = AnalysisCache()
     rows: List[Dict[str, Any]] = []
     counts = {
         "total": len(images),
@@ -178,14 +180,22 @@ def process_manifest(
                 counts["duplicates_reused"] += 1
                 row["notes"] = f"Duplicate of {img.get('is_duplicate_of') or 'earlier image'} (cached result reused)"
             else:
-                if delay_seconds > 0 and last_api_call > 0:
-                    wait = delay_seconds - (time.time() - last_api_call)
-                    if wait > 0:
-                        time.sleep(wait)
-                analysis = analyze_book_image(src_path, model_name=model)
-                last_api_call = time.time()
-                hash_cache[sha256] = analysis
-                row["notes"] = analysis.get("notes") or ""
+                cached = sqlite_cache.get(sha256, model)
+                if cached is not None:
+                    analysis = cached
+                    hash_cache[sha256] = analysis
+                    counts["duplicates_reused"] += 1
+                    row["notes"] = "Loaded from persistent SQLite cache"
+                else:
+                    if delay_seconds > 0 and last_api_call > 0:
+                        wait = delay_seconds - (time.time() - last_api_call)
+                        if wait > 0:
+                            time.sleep(wait)
+                    analysis = analyze_book_image(src_path, model_name=model)
+                    last_api_call = time.time()
+                    hash_cache[sha256] = analysis
+                    sqlite_cache.set(sha256, model, analysis)
+                    row["notes"] = analysis.get("notes") or ""
 
             confidence = float(analysis.get("confidence") or 0.0)
             category = analysis.get("category") or "unknown"
@@ -285,3 +295,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

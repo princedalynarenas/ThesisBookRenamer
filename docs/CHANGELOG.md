@@ -31,3 +31,8 @@
 - Tightened SYSTEM_PROMPT in gemini_analyzer.py to reject multi-author shelf photos and ignore background books.
 - Added letter-confusion double-check guidance (G/C, Y/N, I/L, Q/G).
 - Added multi-author safety guard in naming.py (routes comma-separated or overly long surnames to NEEDS_REVIEW).
+
+## Milestone 4 – Performance & Persistent Caching (Completed)
+- Added persistent SQLite SHA-256 cache (src/ai_worker/cache.py).
+- Wired AnalysisCache into main.py to skip redundant API calls across batches and ZIP files.
+- Updated .gitignore to exclude local *.db cache files.
