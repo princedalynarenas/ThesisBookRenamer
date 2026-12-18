@@ -21,3 +21,8 @@
 - Added automatic retry with exponential backoff for transient 429/503 API errors.
 - Built C# WPF Desktop UI with live progress bar, speed, dynamic ETA, and detailed error logging.
 - Verified on full 323-image batch (242 renamed, 5 needs review, 76 transient 429/503 now handled by retry).
+
+## Milestone 3 – AI Accuracy & Recovery (Part 1)
+- Added --retry-errors and --delay (4.2s) pacing to src/ai_worker/main.py.
+- Recovered all 76 previously failed 429/503 images from the 323-image batch.
+- Verified final batch result: 311 RENAMED, 12 NEEDS_REVIEW, 0 ERRORS.

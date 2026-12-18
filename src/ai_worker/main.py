@@ -78,7 +78,27 @@ def _preflight_check() -> None:
         sys.exit(2)
 
 
-def process_manifest(manifest_path: str, min_confidence: float = 0.85, model: str = "gemini-3.5-flash-lite") -> Dict[str, Any]:
+def _save_reports(report_dir: str, summary: Dict[str, Any], rows: List[Dict[str, Any]]) -> str:
+    report_json_path = os.path.join(report_dir, "report.json")
+    with open(report_json_path, "w", encoding="utf-8") as f:
+        json.dump({"summary": summary, "items": rows}, f, indent=2, ensure_ascii=False)
+
+    report_csv_path = os.path.join(report_dir, "report.csv")
+    with open(report_csv_path, "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    return report_csv_path
+
+
+def process_manifest(
+    manifest_path: str,
+    min_confidence: float = 0.85,
+    model: str = "gemini-3.5-flash-lite",
+    delay_seconds: float = 4.2,
+    retry_errors_only: bool = False,
+) -> Dict[str, Any]:
     _preflight_check()
     start_time = time.time()
 
@@ -95,23 +115,46 @@ def process_manifest(manifest_path: str, min_confidence: float = 0.85, model: st
         os.makedirs(d, exist_ok=True)
 
     images = manifest.get("images", [])
+    existing_by_index: Dict[int, Dict[str, Any]] = {}
+    report_json_path = os.path.join(report_dir, "report.json")
+
+    if retry_errors_only and os.path.exists(report_json_path):
+        with open(report_json_path, "r", encoding="utf-8") as f:
+            prev = json.load(f)
+        for item in prev.get("items", []):
+            existing_by_index[int(item["index"])] = item
+
     hash_cache: Dict[str, Dict[str, Any]] = {}
     rows: List[Dict[str, Any]] = []
-
     counts = {
         "total": len(images),
         "renamed": 0,
         "needs_review": 0,
         "errors": 0,
         "duplicates_reused": 0,
+        "skipped_existing": 0,
     }
 
+    last_api_call = 0.0
+
     for img in images:
-        idx = img["index"]
+        idx = int(img["index"])
         original_name = img["original_name"]
         ext = img["extension"]
         src_path = img["extracted_path"]
         sha256 = img["sha256"]
+
+        # Skip already-successful items in retry-errors-only mode
+        if retry_errors_only and idx in existing_by_index:
+            prev_row = existing_by_index[idx]
+            if prev_row.get("status") != "ERROR":
+                rows.append(prev_row)
+                counts["skipped_existing"] += 1
+                if prev_row.get("status") == "RENAMED":
+                    counts["renamed"] += 1
+                elif prev_row.get("status") == "NEEDS_REVIEW":
+                    counts["needs_review"] += 1
+                continue
 
         row: Dict[str, Any] = {
             "index": idx,
@@ -135,7 +178,12 @@ def process_manifest(manifest_path: str, min_confidence: float = 0.85, model: st
                 counts["duplicates_reused"] += 1
                 row["notes"] = f"Duplicate of {img.get('is_duplicate_of') or 'earlier image'} (cached result reused)"
             else:
+                if delay_seconds > 0 and last_api_call > 0:
+                    wait = delay_seconds - (time.time() - last_api_call)
+                    if wait > 0:
+                        time.sleep(wait)
                 analysis = analyze_book_image(src_path, model_name=model)
+                last_api_call = time.time()
                 hash_cache[sha256] = analysis
                 row["notes"] = analysis.get("notes") or ""
 
@@ -172,9 +220,15 @@ def process_manifest(manifest_path: str, min_confidence: float = 0.85, model: st
                 row["notes"] = f"{reason}; {row['notes']}".strip("; ")
                 counts["needs_review"] += 1
 
+            # Clean up old error copy if retrying succeeded
+            if retry_errors_only:
+                old_err = os.path.join(errors_dir, original_name)
+                if os.path.exists(old_err):
+                    os.remove(old_err)
+
         except Exception as exc:
             err_name = _resolve_collision(errors_dir, original_name)
-            if os.path.exists(src_path):
+            if os.path.exists(src_path) and not os.path.exists(os.path.join(errors_dir, original_name)):
                 shutil.copy2(src_path, os.path.join(errors_dir, err_name))
             row["status"] = "ERROR"
             row["notes"] = str(exc)
@@ -202,16 +256,7 @@ def process_manifest(manifest_path: str, min_confidence: float = 0.85, model: st
         "model": model,
     }
 
-    report_json_path = os.path.join(report_dir, "report.json")
-    with open(report_json_path, "w", encoding="utf-8") as f:
-        json.dump({"summary": summary, "items": rows}, f, indent=2, ensure_ascii=False)
-
-    report_csv_path = os.path.join(report_dir, "report.csv")
-    with open(report_csv_path, "w", newline="", encoding="utf-8-sig") as f:
-        writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
-        writer.writeheader()
-        writer.writerows(rows)
-
+    report_csv_path = _save_reports(report_dir, summary, rows)
     print(json.dumps({"event": "complete", "summary": summary, "report_csv": report_csv_path}), flush=True)
     return summary
 
@@ -221,15 +266,22 @@ def main():
     parser.add_argument("manifest", help="Path to manifest.json generated by the Rust engine")
     parser.add_argument("--min-confidence", type=float, default=0.85, help="Minimum confidence for auto-rename")
     parser.add_argument("--model", default="gemini-3.5-flash-lite", help="Gemini model name")
+    parser.add_argument("--delay", type=float, default=4.2, help="Seconds between API calls to stay under rate limits")
+    parser.add_argument("--retry-errors", action="store_true", help="Only re-process items marked ERROR in report.json")
     args = parser.parse_args()
 
     if not os.path.exists(args.manifest):
         print(f"Error: manifest not found: {args.manifest}", file=sys.stderr)
         sys.exit(1)
 
-    process_manifest(args.manifest, min_confidence=args.min_confidence, model=args.model)
+    process_manifest(
+        args.manifest,
+        min_confidence=args.min_confidence,
+        model=args.model,
+        delay_seconds=args.delay,
+        retry_errors_only=args.retry_errors,
+    )
 
 
 if __name__ == "__main__":
     main()
-
