@@ -64,3 +64,9 @@
 - Added ApiKeysWindow (WPF) so all users can configure and permanently save their Gemini (primary), OpenRouter (:free), and Groq (free) API keys without editing .env files manually.
 - Added API Keys button next to Open Output Folder in MainWindow.xaml.
 - Verified clean Release build (0 errors).
+
+## v1.1.0 – In-App API Keys Dialog & Scrollable Layout
+- Added ApiKeysWindow (WPF) so all users can configure and permanently save their Gemini (primary), OpenRouter (:free), and Groq (free) API keys without editing .env files manually.
+- Wrapped API Keys form in a ScrollViewer and made the dialog resizable so no fields are clipped.
+- Added API Keys button next to Open Output Folder in MainWindow.xaml.
+- Verified clean Release build (0 errors).
