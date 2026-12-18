@@ -26,9 +26,11 @@ Rules:
    - Extract "author" preserving the exact spelling shown on the cover (e.g. "Joyce C. Rosanes"). Handle multiple authors if clearly listed. Return null if unreadable.
    - Never guess or invent missing years or names.
 3. For "spine":
-   - Extract "surname" (e.g. "JUPITER") and "initials" (e.g. "S.Z.J."), or null if unreadable.
+   - ONLY extract "surname" and "initials" if the image clearly focuses on a SINGLE book or a single matching stack of the SAME author (e.g. held in hand or bundled together).
+   - If the photo is a shelf shot showing MULTIPLE DIFFERENT authors with no single focal stack, return "surname": null, "initials": null, "copies": null, and "confidence": 0.4 so it goes to manual review. NEVER concatenate multiple authors into one surname/initials string.
+   - Count ONLY physical copies belonging to that SAME author; ignore neighboring different books in the background.
+   - Double-check visually similar letters (e.g. G vs C, Y vs N, I vs L, Q vs G) against the exact pixels before outputting.
    - Do not confuse the book title with the author's name.
-   - Count clearly visible physical book copies in "copies" as an integer, or null if uncertain.
 4. Set "confidence" between 0.0 and 1.0 reflecting how certain you are about ALL extracted fields.
 5. Put any ambiguity, glare, blur, or missing info in "notes".
 
@@ -123,3 +125,4 @@ if __name__ == "__main__":
 
     result = analyze_book_image(sys.argv[1])
     print(json.dumps(result, indent=2))
+

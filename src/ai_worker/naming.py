@@ -66,9 +66,15 @@ def build_spine_filename(
 
     surname_clean = sanitize_part(surname, strip_trailing_dot=True).upper()
     initials_clean = sanitize_part(initials, strip_trailing_dot=False).upper()
+    if "," in surname_clean or len(surname_clean) > 40:
+        return NamingResult(False, None, "Multiple authors detected on spine; needs manual review")
+    if "," in surname_clean or len(surname_clean) > 40:
+        return NamingResult(False, None, "Multiple authors detected on spine; needs manual review")
     if not surname_clean or not initials_clean:
         return NamingResult(False, None, "Surname or initials empty after sanitization")
 
     ext = _normalize_ext(extension)
     return NamingResult(True, f"{surname_clean}, {initials_clean} - {copies} {"COPY" if copies == 1 else "COPIES"}{ext}")
+
+
 

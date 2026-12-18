@@ -26,3 +26,8 @@
 - Added --retry-errors and --delay (4.2s) pacing to src/ai_worker/main.py.
 - Recovered all 76 previously failed 429/503 images from the 323-image batch.
 - Verified final batch result: 311 RENAMED, 12 NEEDS_REVIEW, 0 ERRORS.
+
+## Milestone 3 – AI Accuracy (Completed)
+- Tightened SYSTEM_PROMPT in gemini_analyzer.py to reject multi-author shelf photos and ignore background books.
+- Added letter-confusion double-check guidance (G/C, Y/N, I/L, Q/G).
+- Added multi-author safety guard in naming.py (routes comma-separated or overly long surnames to NEEDS_REVIEW).
