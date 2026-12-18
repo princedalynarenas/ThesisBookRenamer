@@ -11,15 +11,24 @@ namespace ThesisBookRenamer.Desktop
 {
     public partial class MainWindow : Window
     {
+        private static readonly string BaseDir = AppContext.BaseDirectory;
         private static readonly string RepoRoot = ResolveRepoRoot();
-        private readonly string _rustExe = File.Exists(Path.Combine(RepoRoot, @"src\engine\target\release\thesis_renamer_engine.exe"))
-            ? Path.Combine(RepoRoot, @"src\engine\target\release\thesis_renamer_engine.exe")
-            : Path.Combine(RepoRoot, @"src\engine\target\debug\thesis_renamer_engine.exe");
-        private readonly string _workerExe = File.Exists(Path.Combine(AppContext.BaseDirectory, "thesis_ai_worker.exe"))
-            ? Path.Combine(AppContext.BaseDirectory, "thesis_ai_worker.exe")
-            : Path.Combine(RepoRoot, @"src\ai_worker\.venv\Scripts\python.exe");
+
+        private readonly string _rustExe =
+            File.Exists(Path.Combine(BaseDir, "thesis_renamer_engine.exe"))
+                ? Path.Combine(BaseDir, "thesis_renamer_engine.exe")
+                : File.Exists(Path.Combine(RepoRoot, @"src\engine\target\release\thesis_renamer_engine.exe"))
+                    ? Path.Combine(RepoRoot, @"src\engine\target\release\thesis_renamer_engine.exe")
+                    : Path.Combine(RepoRoot, @"src\engine\target\debug\thesis_renamer_engine.exe");
+
+        private readonly bool _useBundledWorker = File.Exists(Path.Combine(BaseDir, "thesis_ai_worker.exe"));
+
+        private readonly string _workerExe =
+            File.Exists(Path.Combine(BaseDir, "thesis_ai_worker.exe"))
+                ? Path.Combine(BaseDir, "thesis_ai_worker.exe")
+                : Path.Combine(RepoRoot, @"src\ai_worker\.venv\Scripts\python.exe");
+
         private readonly string _pythonMain = Path.Combine(RepoRoot, @"src\ai_worker\main.py");
-        private readonly bool _useBundledWorker = File.Exists(Path.Combine(AppContext.BaseDirectory, "thesis_ai_worker.exe"));
 
         private static string ResolveRepoRoot()
         {
@@ -42,7 +51,11 @@ namespace ThesisBookRenamer.Desktop
             InitializeComponent();
             AppendLog("Thesis Book Renamer ready.");
             AppendLog($"Rust Engine: {(File.Exists(_rustExe) ? "Found" : "Missing")}");
-            AppendLog($"Python AI Worker: {(File.Exists(_workerExe) && File.Exists(_pythonMain) ? "Found" : "Missing")}");
+
+            var workerReady = _useBundledWorker
+                ? File.Exists(_workerExe)
+                : File.Exists(_workerExe) && File.Exists(_pythonMain);
+            AppendLog($"Python AI Worker: {(workerReady ? "Found" : "Missing")}");
         }
 
         private void BtnBrowseZip_Click(object sender, RoutedEventArgs e)
@@ -124,10 +137,18 @@ namespace ThesisBookRenamer.Desktop
                 AppendLog("--- Starting Python AI worker ---");
 
                 var sw = Stopwatch.StartNew();
-                var minConf = double.TryParse(TxtMinConfidence.Text.Trim(), out var c) ? c.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "0.85";
-                var delaySec = double.TryParse(TxtApiDelay.Text.Trim(), out var d) ? d.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "4.2";
+                var minConf = double.TryParse(TxtMinConfidence.Text.Trim(), out var c)
+                    ? c.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    : "0.85";
+                var delaySec = double.TryParse(TxtApiDelay.Text.Trim(), out var d)
+                    ? d.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                    : "4.2";
                 var retryFlag = ChkRetryErrors.IsChecked == true ? " --retry-errors" : "";
-                var pyArgs = $"\"{_pythonMain}\" \"{manifestPath}\" --min-confidence {minConf} --delay {delaySec}{retryFlag}";
+
+                var pyArgs = _useBundledWorker
+                    ? $"\"{manifestPath}\" --min-confidence {minConf} --delay {delaySec}{retryFlag}"
+                    : $"\"{_pythonMain}\" \"{manifestPath}\" --min-confidence {minConf} --delay {delaySec}{retryFlag}";
+
                 AppendLog($"Python options: --min-confidence {minConf} --delay {delaySec}{retryFlag}");
 
                 var pyExit = await RunProcessAsync(
@@ -234,6 +255,7 @@ namespace ThesisBookRenamer.Desktop
             {
                 FileName = fileName,
                 Arguments = arguments,
+                WorkingDirectory = BaseDir,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -290,17 +312,17 @@ namespace ThesisBookRenamer.Desktop
             TxtLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
             TxtLog.ScrollToEnd();
         }
-    
+
         private void BtnApiKeys_Click(object sender, RoutedEventArgs e)
         {
-            var envPath = Path.Combine(RepoRoot, @"src\ai_worker\.env");
+            var envPath = _useBundledWorker
+                ? Path.Combine(BaseDir, ".env")
+                : Path.Combine(RepoRoot, @"src\ai_worker\.env");
             var win = new ApiKeysWindow(envPath) { Owner = this };
             if (win.ShowDialog() == true)
             {
-                AppendLog("Saved API keys to src\\ai_worker\\.env (Gemini primary + free-tier backups).");
+                AppendLog($"Saved API keys to {envPath}");
             }
         }
     }
 }
-
-
