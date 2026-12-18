@@ -1,0 +1,33 @@
+﻿# .NET / C# / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+
+# Rust / Cargo
+target/
+Cargo.lock
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Environment variables & secrets (NEVER commit API keys)
+.env
+*.local.json
+secrets.json
+
+# SQLite databases & app runtime state
+*.db
+*.db-wal
+*.db-shm
+.state/
+
+# Output & sample book images
+Thesis_Book_Renamer_Output/
+tests/sample_data/

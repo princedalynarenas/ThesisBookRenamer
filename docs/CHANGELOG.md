@@ -1,0 +1,15 @@
+﻿# Changelog - Thesis Book Renamer
+
+## [Unreleased]
+
+### Milestone 0 – Environment Verification (Completed)
+- Verified project directory `D:\ThesisBookRenamer`.
+- Verified Git 2.56.1, .NET SDK 11.0.101 (with WPF template), Python 3.13.11 / pip 26.3, Rust 1.100.1 / Cargo 1.100.1.
+- Installed and verified C++ Build Tools (Visual Studio Community 2026) for Rust MSVC toolchain.
+
+### Milestone 1 – Project Initialization (Completed)
+- Initialized Git repository and added `.gitignore` (protecting `.env`, secrets, build artifacts, databases, and sample outputs).
+- Created project folder structure (`src/desktop`, `src/engine`, `src/ai_worker`, `docs`, `tests`).
+- Initialized Rust processing engine (`src/engine/thesis_renamer_engine`) and verified `cargo run`.
+- Initialized C# WPF desktop app (`src/desktop/ThesisBookRenamer.Desktop`) and verified `dotnet build`.
+- Created Python AI worker virtual environment (`src/ai_worker/.venv`), upgraded `pip`, added `main.py`, and verified execution.
